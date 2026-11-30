@@ -1,0 +1,105 @@
+# RepoReviewer — orquestación completa.
+# Uso:  cp .env.example .env  →  editar .env  →  docker-compose up --build
+name: reporeviewer
+
+services:
+  # ── API Gateway: único punto de entrada (frontend estático + proxy inverso) ──
+  gateway:
+    image: nginx:1.27-alpine
+    ports:
+      - "${GATEWAY_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - auth-service
+      - analysis-service
+    networks: [internal]
+    restart: unless-stopped
+
+  # ── Microservicio 1: autenticación y usuarios (Node.js + Fastify) ──
+  auth-service:
+    build: ./auth-service
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-reporeviewer}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-reporeviewer}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    restart: unless-stopped
+
+  # ── Microservicio 2: análisis con IA y chatbot RAG (Python + FastAPI) ──
+  analysis-service:
+    build: ./analysis-service
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-reporeviewer}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-reporeviewer}
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: ${MONGO_DB:-reporeviewer}
+      JWT_SECRET: ${JWT_SECRET}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      OPENAI_FALLBACK_MODEL: ${OPENAI_FALLBACK_MODEL:-}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_CHAT_MODEL: ${GEMINI_CHAT_MODEL:-gemini-flash-latest}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-gemini-flash-lite-latest,gemini-3.5-flash-lite}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      CACHE_TTL_HOURS: ${CACHE_TTL_HOURS:-168}
+      MAX_CHUNKS_PER_REPO: ${MAX_CHUNKS_PER_REPO:-100}
+      EMBEDDINGS_PER_MINUTE: ${EMBEDDINGS_PER_MINUTE:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    networks: [internal]
+    restart: unless-stopped
+
+  # ── PostgreSQL + pgvector: usuarios y embeddings del código ──
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-reporeviewer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-reporeviewer}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      # Se ejecuta solo la primera vez que se crea el volumen de datos.
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      # Por TCP a propósito: durante la inicialización Postgres solo escucha en
+      # el socket Unix, así el servicio no se marca "healthy" antes de init.sql.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+    restart: unless-stopped
+
+  # ── MongoDB: caché documental de repositorios analizados ──
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+    restart: unless-stopped
+
+# Las bases de datos y los microservicios no publican puertos: solo son
+# accesibles dentro de esta red. Lo único expuesto al host es el gateway.
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mongo_data:
