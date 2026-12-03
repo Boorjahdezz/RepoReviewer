@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RepoReviewer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M12 11l-5 5 5 5M20 11l5 5-5 5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+  <!-- ═════════════ Vista de autenticación ═════════════ -->
+  <section id="auth-view" class="auth" hidden>
+    <div class="auth__brand">
+      <div class="brand brand--light">
+        <span class="brand__logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>
+        </span>
+        RepoReviewer
+      </div>
+      <h1>Entiende cualquier repositorio en segundos.</h1>
+      <ul class="auth__features">
+        <li>Resumen y puntuación de calidad generados con IA</li>
+        <li>Stack tecnológico y dependencias de un vistazo</li>
+        <li>Chatea con el código y pregunta lo que necesites</li>
+      </ul>
+    </div>
+
+    <div class="auth__panel">
+      <form id="auth-form" class="auth__card" novalidate>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tabs__tab is-active" data-mode="login" role="tab">Iniciar sesión</button>
+          <button type="button" class="tabs__tab" data-mode="register" role="tab">Crear cuenta</button>
+        </div>
+
+        <h2 id="auth-title">Bienvenido de nuevo</h2>
+        <p id="auth-subtitle" class="muted">Accede para analizar repositorios.</p>
+
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="auth-email" autocomplete="email" placeholder="tu@email.com" required>
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input type="password" id="auth-password" autocomplete="current-password" placeholder="Mínimo 8 caracteres" required>
+        </label>
+
+        <p id="auth-error" class="form-error" role="alert" hidden></p>
+
+        <button type="submit" id="auth-submit" class="btn btn--primary btn--block">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ═════════════ Dashboard ═════════════ -->
+  <div id="dashboard-view" class="dashboard" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>
+        </span>
+        RepoReviewer
+      </div>
+
+      <form id="search-form" class="search">
+        <input type="text" id="search-input" autocomplete="off" spellcheck="false"
+               placeholder="Pega la URL de un repositorio público de GitHub (p. ej. https://github.com/usuario/repo)"
+               aria-label="URL del repositorio de GitHub">
+        <button type="submit" id="search-submit" class="btn btn--primary">Analizar</button>
+      </form>
+
+      <div class="user">
+        <div class="user__info">
+          <span class="user__label">Sesión iniciada como</span>
+          <span id="user-email" class="user__email"></span>
+        </div>
+        <span id="user-avatar" class="user__avatar" aria-hidden="true"></span>
+        <button type="button" id="logout-btn" class="btn btn--ghost">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Panel izquierdo: resultados del análisis (lo rellena app.js) -->
+      <section id="results" class="results" aria-live="polite"></section>
+
+      <!-- Panel derecho: chatbot -->
+      <aside class="chat" aria-label="Asistente del repositorio">
+        <header class="chat__header">
+          <span class="chat__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>
+          </span>
+          <div>
+            <h2>Asistente del repositorio</h2>
+            <p id="chat-repo" class="muted">Sin repositorio</p>
+          </div>
+        </header>
+
+        <div id="chat-messages" class="chat__messages"></div>
+
+        <form id="chat-form" class="chat__form">
+          <input type="text" id="chat-input" autocomplete="off" maxlength="2000"
+                 placeholder="Analiza un repositorio para empezar" aria-label="Mensaje" disabled>
+          <button type="submit" id="chat-send" class="chat__send" aria-label="Enviar" disabled>
+            <svg viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>
+          </button>
+        </form>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
